@@ -1,6 +1,6 @@
 
 from fastapi import Depends, FastAPI, Body, Path, Query, Request, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from typing import Optional
 from user_jwt import createToken, validateToken
@@ -20,13 +20,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://127.0.0.1:5500",
-        "http://localhost:5500"
+        "http://localhost:5500",
+        "https://fastapi-f9ix.onrender.com"
     ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 Base.metadata.create_all(bind=engine)
 
 class User(BaseModel):
@@ -124,17 +124,4 @@ def delete_movie(id: int):
 
 @app.get("/", tags=['inicio'])
 def read_root():
-    db = Session()
-    data = db.query(ModelMovie).first()
-
-    if not data:
-        return HTMLResponse(content='<h2>Hola mundo</h2><p>No hay peliculas registradas</p>')
-
-    return HTMLResponse(
-        '<h2>Hola mundo</h2>'
-        '<p>' + str(data.title) + '</p>'
-        '<p>' + str(data.overview) + '</p>'
-        '<p>' + str(data.year) + '</p>'
-        '<p>' + str(data.rating) + '</p>'
-        '<p>' + str(data.category) + '</p>'
-    )
+    return FileResponse("frontend/index.html")
