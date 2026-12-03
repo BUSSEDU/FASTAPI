@@ -4,120 +4,82 @@
 }
 
 body {
-    margin: 0;
     font-family: Arial, sans-serif;
-    background: #101827;
-    color: white;
+    background: #f2f4f8;
+    margin: 0;
+    color: #222;
 }
 
 header {
-    background: #17243a;
-    padding: 20px 5%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-header h2 {
-    color: #64d8cb;
+    background: #172554;
+    color: white;
+    text-align: center;
+    padding: 25px;
 }
 
 main {
     width: 90%;
     max-width: 1100px;
-    margin: 40px auto;
+    margin: 30px auto;
 }
 
-h1, h2 {
-    color: #64d8cb;
-}
-
-.card {
-    background: #1b2a41;
+section {
+    background: white;
     padding: 25px;
     margin-bottom: 25px;
-    border-radius: 12px;
-    box-shadow: 0 5px 20px #0004;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px #00000015;
 }
 
-#loginSection {
-    max-width: 450px;
-    margin: 70px auto;
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-label {
-    display: block;
-    margin-top: 15px;
-    margin-bottom: 7px;
-}
-
-input, textarea {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #40516b;
-    border-radius: 7px;
-    background: #101827;
-    color: white;
-}
-
-textarea {
-    resize: vertical;
+input {
+    padding: 11px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
 }
 
 button {
-    padding: 11px 17px;
-    margin-top: 15px;
+    background: #2563eb;
+    color: white;
     border: none;
-    border-radius: 7px;
-    background: #64d8cb;
-    color: #101827;
-    font-weight: bold;
+    padding: 11px 16px;
+    border-radius: 5px;
     cursor: pointer;
+    margin: 4px;
 }
 
 button:hover {
-    background: #43b8aa;
+    background: #1d4ed8;
+}
+
+.encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
 }
 
 table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 20px;
+    margin-top: 15px;
 }
 
 th, td {
-    padding: 12px;
-    border-bottom: 1px solid #40516b;
+    border: 1px solid #ddd;
+    padding: 10px;
     text-align: left;
 }
 
 th {
-    color: #64d8cb;
-}
-
-.table-container {
-    overflow-x: auto;
-}
-
-[hidden] {
-    display: none !important;
-}
-
-#loginMessage, #movieMessage {
-    color: #ff9292;
-}
-
-@media (max-width: 650px) {
-    main {
-        width: 94%;
-    }
-
-    .card {
-        padding: 16px;
-    }
-
-    th, td {
-        padding: 8px;
-        font-size: 12px;
-    }
+    background: #172554;
+    color: white;
 }
