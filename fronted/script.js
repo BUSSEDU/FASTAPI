@@ -20,12 +20,39 @@ function headersJSON() {
     };
 }
 
+// FUNCION PARA PROCESAR RESPUESTAS
+async function procesarRespuesta(response) {
+    const texto = await response.text();
+
+    let data;
+
+    try {
+        data = texto ? JSON.parse(texto) : {};
+    } catch {
+        data = texto;
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            data?.detail ||
+            data?.message ||
+            `Error HTTP ${response.status}`
+        );
+    }
+
+    return data;
+}
+
 // INICIAR SESIÓN
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    const email = document.getElementById("email").value;
+    const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
+
+    const loginMessage = document.getElementById("loginMessage");
+
+    loginMessage.textContent = "Iniciando sesión...";
 
     try {
         const response = await fetch(`${API_URL}/login`, {
@@ -33,16 +60,15 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ email, password })
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
         });
 
-        const data = await response.json();
+        const data = await procesarRespuesta(response);
 
-        if (!response.ok) {
-            throw new Error(data.detail || "Error al iniciar sesión");
-        }
-
-        // Tu backend devuelve el token como una cadena.
+        // El backend devuelve el JWT como una cadena
         token = typeof data === "string" ? data : data.access_token;
 
         if (!token) {
@@ -51,29 +77,36 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
 
         localStorage.setItem("access_token", token);
 
+        loginMessage.textContent = "";
+
         mostrarPanel(true);
+
         await listarPeliculas();
 
     } catch (error) {
-        document.getElementById("loginMessage").textContent = error.message;
+        console.error("Error en login:", error);
+
+        loginMessage.textContent =
+            error instanceof TypeError
+                ? "No se pudo conectar con la API. Revisa CORS y Render."
+                : error.message;
     }
 });
 
 // CONSULTAR PELÍCULAS
 async function listarPeliculas() {
+    const movieMessage = document.getElementById("movieMessage");
+
     try {
         const response = await fetch(`${API_URL}/movies`, {
             method: "GET",
             headers: headersJSON()
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "No se pudieron consultar las películas");
-        }
+        const data = await procesarRespuesta(response);
 
         const tabla = document.getElementById("moviesTable");
+
         tabla.innerHTML = "";
 
         data.forEach(pelicula => {
@@ -108,8 +141,17 @@ async function listarPeliculas() {
             tabla.appendChild(fila);
         });
 
+        movieMessage.textContent = "";
+
     } catch (error) {
-        document.getElementById("movieMessage").textContent = error.message;
+        console.error("Error al consultar películas:", error);
+
+        movieMessage.textContent = error.message;
+
+        if (error.message.includes("401") ||
+            error.message.includes("403")) {
+            cerrarSesion();
+        }
     }
 }
 
@@ -135,28 +177,27 @@ document.getElementById("movieForm").addEventListener("submit", async (e) => {
 
     try {
         const response = await fetch(url, {
-            method,
+            method: method,
             headers: headersJSON(),
             body: JSON.stringify(pelicula)
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "No se pudo guardar la película");
-        }
+        await procesarRespuesta(response);
 
         document.getElementById("movieForm").reset();
         document.getElementById("movieId").value = "";
+
         document.getElementById("formTitle").textContent = "Registrar película";
         document.getElementById("saveBtn").textContent = "Guardar película";
         document.getElementById("cancelBtn").hidden = true;
+
         document.getElementById("movieMessage").textContent =
             "Operación realizada correctamente.";
 
         await listarPeliculas();
 
     } catch (error) {
+        console.error("Error al guardar película:", error);
         document.getElementById("movieMessage").textContent = error.message;
     }
 });
@@ -174,13 +215,17 @@ function prepararEdicion(pelicula) {
     document.getElementById("saveBtn").textContent = "Guardar cambios";
     document.getElementById("cancelBtn").hidden = false;
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 }
 
 // CANCELAR EDICIÓN
 document.getElementById("cancelBtn").addEventListener("click", () => {
     document.getElementById("movieForm").reset();
     document.getElementById("movieId").value = "";
+
     document.getElementById("formTitle").textContent = "Registrar película";
     document.getElementById("saveBtn").textContent = "Guardar película";
     document.getElementById("cancelBtn").hidden = true;
@@ -196,15 +241,15 @@ async function eliminarPelicula(id) {
             headers: headersJSON()
         });
 
-        const data = await response.json();
+        await procesarRespuesta(response);
 
-        if (!response.ok) {
-            throw new Error(data.detail || "No se pudo eliminar");
-        }
+        document.getElementById("movieMessage").textContent =
+            "Película eliminada correctamente.";
 
         await listarPeliculas();
 
     } catch (error) {
+        console.error("Error al eliminar película:", error);
         document.getElementById("movieMessage").textContent = error.message;
     }
 }
@@ -213,11 +258,16 @@ async function eliminarPelicula(id) {
 document.getElementById("refreshBtn").addEventListener("click", listarPeliculas);
 
 // CERRAR SESIÓN
-logoutBtn.addEventListener("click", () => {
+function cerrarSesion() {
     localStorage.removeItem("access_token");
     token = null;
+
     mostrarPanel(false);
-});
+
+    document.getElementById("moviesTable").innerHTML = "";
+}
+
+logoutBtn.addEventListener("click", cerrarSesion);
 
 // RESTAURAR SESIÓN
 if (token) {
