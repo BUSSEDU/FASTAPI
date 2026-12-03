@@ -7,11 +7,23 @@ from fastapi.security import HTTPBearer
 from db.database import Session, engine, Base
 from models.movie import Movie as ModelMovie
 from fastapi.encoders import jsonable_encoder
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="Aprendiendo FastAPI",
     description="Una api en los primeros pasos",
     version='0.0.1'
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5500",
+        "http://127.0.0.1:5500"
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 Base.metadata.create_all(bind=engine)
@@ -24,7 +36,7 @@ class BearerJWR(HTTPBearer):
     async def __call__(self, request: Request):
         auth = await super().__call__(request)
         data = validateToken(auth.credentials)
-        if not data or data['email'] != 'david@example.com':
+        if not data or data['email'] != 'lalo@example.com':
             raise HTTPException(status_code=403, detail='Credenciales invalidas')
         return data
 
