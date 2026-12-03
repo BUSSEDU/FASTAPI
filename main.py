@@ -37,27 +37,32 @@ class User(BaseModel):
 class BearerJWR(HTTPBearer):
     async def __call__(self, request: Request):
         auth = await super().__call__(request)
+
         try:
             data = validateToken(auth.credentials)
+
             if not data:
                 raise HTTPException(
                     status_code=403,
                     detail="Token invalido"
                 )
+
             if data.get('email') != 'lalo@example.com':
                 raise HTTPException(
                     status_code=403,
                     detail="El correo del token no coincide"
                 )
+
             return data
+
         except HTTPException:
             raise
+
         except Exception:
             raise HTTPException(
                 status_code=401,
                 detail="Token expirado o invalido"
             )
-        
 class Movie(BaseModel):
     id: Optional[int] = None
     title: str = Field(default='Titulo de la pelicula', min_length=5, max_length=30)
