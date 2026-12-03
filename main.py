@@ -1,3 +1,4 @@
+
 from fastapi import Depends, FastAPI, Body, Path, Query, Request, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -8,6 +9,7 @@ from db.database import Session, engine, Base
 from models.movie import Movie as ModelMovie
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
+import jwt
 
 app = FastAPI(
     title="Aprendiendo FastAPI",
@@ -34,9 +36,15 @@ class User(BaseModel):
 class BearerJWR(HTTPBearer):
     async def __call__(self, request: Request):
         auth = await super().__call__(request)
-        data = validateToken(auth.credentials)
-        if not data or data['email'] != 'lalo@example.com':
+
+        try:
+            data = validateToken(auth.credentials)
+        except jwt.InvalidTokenError:
+            raise HTTPException(status_code=401, detail='Token invalido')
+
+        if not data or data.get('email') != 'lalo@example.com':
             raise HTTPException(status_code=403, detail='Credenciales invalidas')
+
         return data
 
 class Movie(BaseModel):
@@ -62,10 +70,7 @@ def login(user: User):
         token: str = createToken({"email": user.email})
         return JSONResponse(content=token, status_code=200)
     else:
-        return JSONResponse(
-            status_code=401,
-            content={'message': 'Credenciales incorrectas'}
-        )
+        return JSONResponse(status_code=401, content={'message': 'Credenciales incorrectas'})
 
 """ Metodo de obtencion """
 @app.get('/movies', tags=['Movies'], dependencies=[Depends(BearerJWR())])
