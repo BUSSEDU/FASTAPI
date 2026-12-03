@@ -1,415 +1,228 @@
 
-// ==========================================
-// DIRECCIÓN DE TU API EN RENDER
-// ==========================================
 const API_URL = "https://fastapi-f9ix.onrender.com";
 
-// ==========================================
-// ELEMENTOS DEL HTML
-// ==========================================
+let token = localStorage.getItem("access_token");
+
 const loginSection = document.getElementById("loginSection");
-const dashboard = document.getElementById("dashboard");
-const loginForm = document.getElementById("loginForm");
-const movieForm = document.getElementById("movieForm");
-const moviesTable = document.getElementById("moviesTable");
+const appSection = document.getElementById("appSection");
+const logoutBtn = document.getElementById("logoutBtn");
 
-let movies = [];
-
-// ==========================================
-// OBTENER TOKEN JWT
-// ==========================================
-function getToken() {
-    return sessionStorage.getItem("token");
+function mostrarPanel(autenticado) {
+    loginSection.hidden = autenticado;
+    appSection.hidden = !autenticado;
+    logoutBtn.hidden = !autenticado;
 }
 
-// ==========================================
-// PETICIONES A FASTAPI
-// ==========================================
-async function apiRequest(endpoint, options = {}) {
-
-    const headers = {
-        ...options.headers
+function headersJSON() {
+    return {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
     };
-
-    // Agregar token solamente si existe
-    if (getToken()) {
-        headers["Authorization"] = `Bearer ${getToken()}`;
-    }
-
-    // Configurar JSON cuando se envía información
-    if (options.body) {
-        headers["Content-Type"] = "application/json";
-    }
-
-    const response = await fetch(API_URL + endpoint, {
-        ...options,
-        headers
-    });
-
-    if (response.status === 401 || response.status === 403) {
-        sessionStorage.removeItem("token");
-
-        dashboard.hidden = true;
-        loginSection.hidden = false;
-
-        throw new Error("Sesión no válida. Inicia sesión nuevamente.");
-    }
-
-    const text = await response.text();
-
-    let result = null;
-
-    try {
-        result = text ? JSON.parse(text) : null;
-    } catch {
-        result = text;
-    }
-
-    if (!response.ok) {
-        throw new Error(
-            result?.message ||
-            result?.detail ||
-            "Error en la solicitud"
-        );
-    }
-
-    return result;
 }
 
-// ==========================================
-// INICIAR SESIÓN CON JWT
-// ==========================================
-loginForm.addEventListener("submit", async (event) => {
+// INICIAR SESIÓN
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
 
-    event.preventDefault();
-
-    const email = document.getElementById("email").value.trim();
+    const email = document.getElementById("email").value;
     const password = document.getElementById("password").value;
-    const message = document.getElementById("loginMessage");
-
-    message.textContent = "Iniciando sesión...";
 
     try {
-
-        const response = await fetch(API_URL + "/login", {
+        const response = await fetch(`${API_URL}/login`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
+            body: JSON.stringify({ email, password })
         });
 
-        const result = await response.json();
+        const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                result.message || "Credenciales incorrectas"
-            );
+            throw new Error(data.detail || "Error al iniciar sesión");
         }
 
-        // FastAPI devuelve el JWT como texto JSON
-        const token = typeof result === "string"
-            ? result
-            : result.access_token;
+        // Tu backend devuelve el token como una cadena.
+        token = typeof data === "string" ? data : data.access_token;
 
         if (!token) {
             throw new Error("No se recibió el token JWT");
         }
 
-        // Guardar token
-        sessionStorage.setItem("token", token);
+        localStorage.setItem("access_token", token);
 
-        // Mostrar panel
-        loginSection.hidden = true;
-        dashboard.hidden = false;
-
-        loginForm.reset();
-        message.textContent = "";
-
-        // Cargar películas
-        await loadMovies();
+        mostrarPanel(true);
+        await listarPeliculas();
 
     } catch (error) {
-
-        message.textContent = error.message;
-        console.error("Error de inicio de sesión:", error);
-
+        document.getElementById("loginMessage").textContent = error.message;
     }
 });
 
-// ==========================================
 // CONSULTAR PELÍCULAS
-// ==========================================
-async function loadMovies() {
-
+async function listarPeliculas() {
     try {
+        const response = await fetch(`${API_URL}/movies`, {
+            method: "GET",
+            headers: headersJSON()
+        });
 
-        moviesTable.innerHTML =
-            "<tr><td colspan='6'>Cargando películas...</td></tr>";
+        const data = await response.json();
 
-        const data = await apiRequest("/movies");
+        if (!response.ok) {
+            throw new Error(data.detail || "No se pudieron consultar las películas");
+        }
 
-        movies = Array.isArray(data)
-            ? data
-            : data.movies || [];
+        const tabla = document.getElementById("moviesTable");
+        tabla.innerHTML = "";
 
-        renderMovies();
+        data.forEach(pelicula => {
+            const fila = document.createElement("tr");
 
-        document.getElementById("movieMessage").textContent = "";
+            const valores = [
+                pelicula.id,
+                pelicula.title,
+                pelicula.year,
+                pelicula.rating,
+                pelicula.category
+            ];
+
+            valores.forEach(valor => {
+                const celda = document.createElement("td");
+                celda.textContent = valor ?? "";
+                fila.appendChild(celda);
+            });
+
+            const acciones = document.createElement("td");
+
+            const editar = document.createElement("button");
+            editar.textContent = "Editar";
+            editar.onclick = () => prepararEdicion(pelicula);
+
+            const eliminar = document.createElement("button");
+            eliminar.textContent = "Eliminar";
+            eliminar.onclick = () => eliminarPelicula(pelicula.id);
+
+            acciones.append(editar, eliminar);
+            fila.appendChild(acciones);
+            tabla.appendChild(fila);
+        });
 
     } catch (error) {
-
-        moviesTable.innerHTML = "";
-
-        document.getElementById("movieMessage").textContent =
-            error.message;
-
-        console.error("Error al consultar películas:", error);
+        document.getElementById("movieMessage").textContent = error.message;
     }
 }
 
-// ==========================================
-// MOSTRAR PELÍCULAS EN LA TABLA
-// ==========================================
-function renderMovies() {
-
-    moviesTable.innerHTML = "";
-
-    movies.forEach(movie => {
-
-        const row = document.createElement("tr");
-
-        const values = [
-            movie.id,
-            movie.title,
-            movie.year,
-            movie.rating,
-            movie.category
-        ];
-
-        values.forEach(value => {
-
-            const cell = document.createElement("td");
-
-            cell.textContent = value ?? "";
-
-            row.appendChild(cell);
-        });
-
-        const actions = document.createElement("td");
-
-        // Botón editar
-        const editButton = document.createElement("button");
-
-        editButton.textContent = "Editar";
-        editButton.className = "edit";
-
-        editButton.addEventListener("click", () => {
-            editMovie(movie.id);
-        });
-
-        // Botón eliminar
-        const deleteButton = document.createElement("button");
-
-        deleteButton.textContent = "Eliminar";
-        deleteButton.className = "delete";
-
-        deleteButton.addEventListener("click", () => {
-            deleteMovie(movie.id);
-        });
-
-        actions.append(editButton, deleteButton);
-
-        row.appendChild(actions);
-
-        moviesTable.appendChild(row);
-    });
-}
-
-// ==========================================
-// REGISTRAR O ACTUALIZAR PELÍCULA
-// ==========================================
-movieForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
+// REGISTRAR Y ACTUALIZAR
+document.getElementById("movieForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
 
     const id = document.getElementById("movieId").value;
 
-    const movieData = {
-
+    const pelicula = {
         title: document.getElementById("title").value,
-
         overview: document.getElementById("overview").value,
-
         year: Number(document.getElementById("year").value),
-
         rating: Number(document.getElementById("rating").value),
-
         category: document.getElementById("category").value
     };
 
+    const url = id
+        ? `${API_URL}/movies/${id}`
+        : `${API_URL}/movies`;
+
+    const method = id ? "PUT" : "POST";
+
     try {
+        const response = await fetch(url, {
+            method,
+            headers: headersJSON(),
+            body: JSON.stringify(pelicula)
+        });
 
-        if (id) {
+        const data = await response.json();
 
-            await apiRequest(`/movies/${id}`, {
-                method: "PUT",
-                body: JSON.stringify(movieData)
-            });
-
-            showMessage("Película actualizada correctamente");
-
-        } else {
-
-            await apiRequest("/movies", {
-                method: "POST",
-                body: JSON.stringify(movieData)
-            });
-
-            showMessage("Película registrada correctamente");
+        if (!response.ok) {
+            throw new Error(data.detail || "No se pudo guardar la película");
         }
 
-        resetForm();
+        document.getElementById("movieForm").reset();
+        document.getElementById("movieId").value = "";
+        document.getElementById("formTitle").textContent = "Registrar película";
+        document.getElementById("saveBtn").textContent = "Guardar película";
+        document.getElementById("cancelBtn").hidden = true;
+        document.getElementById("movieMessage").textContent =
+            "Operación realizada correctamente.";
 
-        await loadMovies();
+        await listarPeliculas();
 
     } catch (error) {
-
-        showMessage(error.message);
-
-        console.error("Error al guardar película:", error);
+        document.getElementById("movieMessage").textContent = error.message;
     }
 });
 
-// ==========================================
-// EDITAR PELÍCULA
-// ==========================================
-function editMovie(id) {
+// PREPARAR EDICIÓN
+function prepararEdicion(pelicula) {
+    document.getElementById("movieId").value = pelicula.id;
+    document.getElementById("title").value = pelicula.title;
+    document.getElementById("overview").value = pelicula.overview;
+    document.getElementById("year").value = pelicula.year;
+    document.getElementById("rating").value = pelicula.rating;
+    document.getElementById("category").value = pelicula.category;
 
-    const movie = movies.find(item => item.id === id);
-
-    if (!movie) return;
-
-    document.getElementById("movieId").value = movie.id;
-
-    document.getElementById("title").value = movie.title;
-
-    document.getElementById("overview").value = movie.overview;
-
-    document.getElementById("year").value = movie.year;
-
-    document.getElementById("rating").value = movie.rating;
-
-    document.getElementById("category").value = movie.category;
-
-    document.getElementById("formTitle").textContent =
-        "Editar película";
-
-    document.getElementById("saveBtn").textContent =
-        "Actualizar película";
-
+    document.getElementById("formTitle").textContent = "Editar película";
+    document.getElementById("saveBtn").textContent = "Guardar cambios";
     document.getElementById("cancelBtn").hidden = false;
 
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// ==========================================
-// ELIMINAR PELÍCULA
-// ==========================================
-async function deleteMovie(id) {
+// CANCELAR EDICIÓN
+document.getElementById("cancelBtn").addEventListener("click", () => {
+    document.getElementById("movieForm").reset();
+    document.getElementById("movieId").value = "";
+    document.getElementById("formTitle").textContent = "Registrar película";
+    document.getElementById("saveBtn").textContent = "Guardar película";
+    document.getElementById("cancelBtn").hidden = true;
+});
 
+// ELIMINAR PELÍCULA
+async function eliminarPelicula(id) {
     if (!confirm("¿Deseas eliminar esta película?")) return;
 
     try {
-
-        await apiRequest(`/movies/${id}`, {
-            method: "DELETE"
+        const response = await fetch(`${API_URL}/movies/${id}`, {
+            method: "DELETE",
+            headers: headersJSON()
         });
 
-        showMessage("Película eliminada correctamente");
+        const data = await response.json();
 
-        await loadMovies();
+        if (!response.ok) {
+            throw new Error(data.detail || "No se pudo eliminar");
+        }
+
+        await listarPeliculas();
 
     } catch (error) {
-
-        showMessage(error.message);
-
-        console.error("Error al eliminar película:", error);
+        document.getElementById("movieMessage").textContent = error.message;
     }
 }
 
-// ==========================================
-// LIMPIAR FORMULARIO
-// ==========================================
-function resetForm() {
+// ACTUALIZAR LISTA
+document.getElementById("refreshBtn").addEventListener("click", listarPeliculas);
 
-    movieForm.reset();
-
-    document.getElementById("movieId").value = "";
-
-    document.getElementById("formTitle").textContent =
-        "Agregar película";
-
-    document.getElementById("saveBtn").textContent =
-        "Guardar película";
-
-    document.getElementById("cancelBtn").hidden = true;
-}
-
-// ==========================================
-// BOTONES
-// ==========================================
-document.getElementById("cancelBtn")
-    .addEventListener("click", resetForm);
-
-document.getElementById("refreshBtn")
-    .addEventListener("click", loadMovies);
-
-// ==========================================
-// MOSTRAR MENSAJES
-// ==========================================
-function showMessage(message) {
-
-    document.getElementById("movieMessage").textContent = message;
-}
-
-// ==========================================
 // CERRAR SESIÓN
-// ==========================================
-document.getElementById("logoutBtn")
-    .addEventListener("click", () => {
+logoutBtn.addEventListener("click", () => {
+    localStorage.removeItem("access_token");
+    token = null;
+    mostrarPanel(false);
+});
 
-        sessionStorage.removeItem("token");
-
-        dashboard.hidden = true;
-        loginSection.hidden = false;
-
-        movies = [];
-
-        moviesTable.innerHTML = "";
-
-        loginForm.reset();
-        movieForm.reset();
-
-        document.getElementById("loginMessage").textContent = "";
-
-        document.getElementById("movieMessage").textContent = "";
-    });
-
-// ==========================================
-// RECUPERAR SESIÓN
-// ==========================================
-if (getToken()) {
-
-    loginSection.hidden = true;
-    dashboard.hidden = false;
-
-    loadMovies();
-
+// RESTAURAR SESIÓN
+if (token) {
+    mostrarPanel(true);
+    listarPeliculas();
+} else {
+    mostrarPanel(false);
 }

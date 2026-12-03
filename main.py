@@ -59,11 +59,13 @@ def create_movie(movie: Movie):
 @app.post('/login', tags=['authentication'])
 def login(user: User):
     if user.email == 'lalo@example.com' and user.password == '1234':
-        token: str = createToken(user.model_dump())
-        print(token)
+        token: str = createToken({"email": user.email})
         return JSONResponse(content=token, status_code=200)
     else:
-        return JSONResponse(status_code=401, content={'message': 'Credenciales incorrectas'})
+        return JSONResponse(
+            status_code=401,
+            content={'message': 'Credenciales incorrectas'}
+        )
 
 """ Metodo de obtencion """
 @app.get('/movies', tags=['Movies'], dependencies=[Depends(BearerJWR())])
