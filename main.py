@@ -1,3 +1,4 @@
+
 from fastapi import Depends, FastAPI, Body, Path, Query, Request, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -60,7 +61,7 @@ def create_movie(movie: Movie):
 @app.post('/login', tags=['authentication'])
 def login(user: User):
     if user.email == 'lalo@example.com' and user.password == '1234':
-        token: str = createToken(user.model_dump())
+        token: str = createToken({"email": user.email})
         print(token)
         return JSONResponse(content=token, status_code=200)
     else:
