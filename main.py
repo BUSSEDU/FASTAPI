@@ -1,4 +1,3 @@
-
 from fastapi import Depends, FastAPI, Body, Path, Query, Request, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -33,36 +32,14 @@ class User(BaseModel):
     email: str
     password: str
 
-
 class BearerJWR(HTTPBearer):
     async def __call__(self, request: Request):
         auth = await super().__call__(request)
+        data = validateToken(auth.credentials)
+        if not data or data['email'] != 'lalo@example.com':
+            raise HTTPException(status_code=403, detail='Credenciales invalidas')
+        return data
 
-        try:
-            data = validateToken(auth.credentials)
-
-            if not data:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Token invalido"
-                )
-
-            if data.get('email') != 'lalo@example.com':
-                raise HTTPException(
-                    status_code=403,
-                    detail="El correo del token no coincide"
-                )
-
-            return data
-
-        except HTTPException:
-            raise
-
-        except Exception:
-            raise HTTPException(
-                status_code=401,
-                detail="Token expirado o invalido"
-            )
 class Movie(BaseModel):
     id: Optional[int] = None
     title: str = Field(default='Titulo de la pelicula', min_length=5, max_length=30)
@@ -83,7 +60,7 @@ def create_movie(movie: Movie):
 @app.post('/login', tags=['authentication'])
 def login(user: User):
     if user.email == 'lalo@example.com' and user.password == '1234':
-        token: str = createToken({"email": user.email})
+        token: str = createToken(user.model_dump())
         print(token)
         return JSONResponse(content=token, status_code=200)
     else:
