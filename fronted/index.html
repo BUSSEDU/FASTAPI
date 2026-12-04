@@ -3,145 +3,578 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Películas | FastAPI + JWT</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Películas · FastAPI</title>
     <style>
-        body { background: #f4f6f9; }
-        .card { border: 0; border-radius: 14px; }
-        .card-header { border-radius: 14px 14px 0 0 !important; font-weight: 600; }
-        .table td, .table th { vertical-align: middle; }
-        .acciones { white-space: nowrap; }
-        #mensaje { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 1080; min-width: 280px; max-width: 90vw; display: none; }
+        :root {
+            --bg: #0a0a0a;
+            --surface: #101010;
+            --surface-2: #141414;
+            --border: #232323;
+            --border-soft: #1a1a1a;
+            --text: #ededed;
+            --muted: #858585;
+            --muted-2: #5f5f5f;
+            --danger: #f87171;
+            --ok: #4ade80;
+            --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .hidden { display: none !important; }
+
+        .wrap {
+            max-width: 1060px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* ---------- Barra superior ---------- */
+        .nav {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            border-bottom: 1px solid var(--border);
+            background: rgba(10, 10, 10, 0.86);
+            backdrop-filter: blur(8px);
+        }
+
+        .nav-inner {
+            height: 62px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: -0.1px;
+        }
+
+        .mark {
+            width: 15px;
+            height: 15px;
+            border: 2px solid var(--text);
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .nav-link {
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 12px;
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .nav-link:hover { color: var(--text); }
+
+        /* ---------- Login ---------- */
+        .login {
+            min-height: calc(100vh - 63px);
+            display: grid;
+            place-items: center;
+            padding: 40px 0 80px;
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 360px;
+            animation: fade 0.35s ease both;
+        }
+
+        .eyebrow {
+            margin: 0 0 10px;
+            color: var(--muted-2);
+            font-family: var(--mono);
+            font-size: 10.5px;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 32px;
+            font-weight: 600;
+            letter-spacing: -1.2px;
+        }
+
+        .sub {
+            margin: 0 0 34px;
+            color: var(--muted);
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+
+        .field { margin-bottom: 22px; }
+
+        .field label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 10.5px;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 9px 0;
+            border: 0;
+            border-bottom: 1px solid var(--border);
+            border-radius: 0;
+            background: transparent;
+            color: var(--text);
+            font: inherit;
+            font-size: 14.5px;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+
+        .field input::placeholder { color: #4c4c4c; }
+
+        .field input:focus { border-bottom-color: #8a8a8a; }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 11px 18px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: transparent;
+            color: var(--text);
+            font: inherit;
+            font-size: 13.5px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .btn:hover:not(:disabled) { border-color: #3a3a3a; background: var(--surface-2); }
+
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn.primary {
+            width: 100%;
+            border-color: var(--text);
+            background: var(--text);
+            color: #0a0a0a;
+            font-weight: 600;
+        }
+
+        .btn.primary:hover:not(:disabled) { background: #d6d6d6; border-color: #d6d6d6; }
+
+        .btn.sm { padding: 7px 12px; font-size: 12px; }
+
+        /* ---------- Encabezado del panel ---------- */
+        .page-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            padding: 44px 0 26px;
+        }
+
+        .page-head h1 {
+            font-size: 30px;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .count {
+            padding: 2px 8px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 11.5px;
+            font-weight: 400;
+            letter-spacing: 0;
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 11px;
+        }
+
+        .status i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--ok);
+        }
+
+        /* ---------- Layout ---------- */
+        .grid {
+            display: grid;
+            grid-template-columns: 340px minmax(0, 1fr);
+            gap: 20px;
+            align-items: start;
+            padding-bottom: 56px;
+        }
+
+        .panel {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            animation: fade 0.4s ease both;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 15px 18px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+
+        .panel-head h2 {
+            margin: 0;
+            font-size: 13.5px;
+            font-weight: 600;
+            letter-spacing: -0.1px;
+        }
+
+        .mode {
+            color: var(--muted-2);
+            font-family: var(--mono);
+            font-size: 10.5px;
+            letter-spacing: 0.8px;
+        }
+
+        .form { padding: 18px; }
+
+        .form .field { margin-bottom: 18px; }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            padding-top: 4px;
+        }
+
+        .form-actions .btn.primary { flex: 1; }
+
+        /* ---------- Tabla ---------- */
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            min-width: 640px;
+            border-collapse: collapse;
+        }
+
+        th {
+            padding: 11px 18px;
+            border-bottom: 1px solid var(--border);
+            color: var(--muted-2);
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1.1px;
+            text-align: left;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 13px 18px;
+            border-bottom: 1px solid var(--border-soft);
+            font-size: 13px;
+            vertical-align: middle;
+        }
+
+        tbody tr:last-child td { border-bottom: 0; }
+        tbody tr:hover td { background: #131313; }
+
+        .mono { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+
+        .movie-title {
+            display: block;
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        .movie-overview {
+            display: block;
+            max-width: 250px;
+            margin-top: 2px;
+            overflow: hidden;
+            color: var(--muted);
+            font-size: 11.5px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            color: #bdbdbd;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+
+        .rating {
+            color: #d4d4d4;
+            font-family: var(--mono);
+            font-size: 11.5px;
+        }
+
+        .actions { display: flex; gap: 14px; }
+
+        .link-action {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: #a3a3a3;
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: underline;
+            text-decoration-color: #333;
+            text-underline-offset: 3px;
+            transition: color 0.15s ease;
+        }
+
+        .link-action:hover { color: var(--text); }
+        .link-action.danger { color: #8c8c8c; }
+        .link-action.danger:hover { color: var(--danger); }
+
+        .empty {
+            padding: 46px 18px !important;
+            color: var(--muted);
+            font-size: 12.5px;
+            text-align: center;
+        }
+
+        /* ---------- Aviso ---------- */
+        #notice {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            z-index: 50;
+            display: none;
+            min-width: 240px;
+            max-width: calc(100vw - 40px);
+            padding: 11px 16px;
+            transform: translateX(-50%);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--text);
+            border-radius: 7px;
+            background: #151515;
+            color: var(--text);
+            font-size: 12.5px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+        }
+
+        #notice.ok { border-left-color: var(--ok); }
+        #notice.error { border-left-color: var(--danger); }
+
+        footer {
+            border-top: 1px solid var(--border-soft);
+        }
+
+        footer .wrap {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding-top: 18px;
+            padding-bottom: 22px;
+            color: var(--muted-2);
+            font-family: var(--mono);
+            font-size: 10.5px;
+        }
+
+        footer a { color: var(--muted); text-decoration: none; }
+        footer a:hover { color: var(--text); }
+
+        @keyframes fade {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 880px) {
+            .grid { grid-template-columns: 1fr; }
+            .page-head { padding-top: 32px; }
+        }
+
+        @media (max-width: 520px) {
+            .wrap { padding: 0 16px; }
+            h1 { font-size: 27px; }
+            .page-head h1 { font-size: 25px; }
+            .form-row { grid-template-columns: 1fr; gap: 0; }
+            .form-row .field { margin-bottom: 18px; }
+            .head-actions { width: 100%; justify-content: space-between; }
+        }
     </style>
 </head>
 <body>
 
-<nav class="navbar bg-white border-bottom">
-    <div class="container" style="max-width: 1100px;">
-        <span class="navbar-brand mb-0 h1 fs-5">🎬 Catálogo de Películas</span>
-        <a class="btn btn-sm btn-outline-secondary" href="https://fastapi-f9ix.onrender.com/docs" target="_blank" rel="noopener">
-            Documentación API
-        </a>
+<header class="nav">
+    <div class="wrap nav-inner">
+        <div class="brand"><span class="mark"></span> películas</div>
+        <a class="nav-link" href="https://fastapi-f9ix.onrender.com/docs" target="_blank" rel="noopener">/docs ↗</a>
     </div>
-</nav>
+</header>
 
-<main class="container py-4" style="max-width: 1100px;">
+<main class="wrap">
+    <div id="notice" role="status" aria-live="polite"></div>
 
-    <div id="mensaje" class="alert shadow-sm" role="alert"></div>
+    <!-- ================= LOGIN ================= -->
+    <section id="loginView" class="login">
+        <div class="login-box">
+            <p class="eyebrow">Acceso</p>
+            <h1>Inicia sesión</h1>
+            <p class="sub">Autenticación con JWT para consultar y administrar el catálogo.</p>
 
-    <!-- ============ LOGIN ============ -->
-    <section id="loginSection" class="row justify-content-center">
-        <div class="col-md-6 col-lg-4">
-            <div class="card shadow-sm">
-                <div class="card-header bg-dark text-white">Iniciar sesión</div>
-                <div class="card-body p-4">
-                    <p class="text-muted small mb-4">Ingresa tus datos para obtener el token JWT y acceder al catálogo.</p>
-
-                    <form id="loginForm">
-                        <div class="mb-3">
-                            <label for="email" class="form-label">Correo electrónico</label>
-                            <input type="email" class="form-control" id="email" placeholder="tu@correo.com" autocomplete="username" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Contraseña</label>
-                            <input type="password" class="form-control" id="password" placeholder="Tu contraseña" autocomplete="current-password" required>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100" id="loginBtn">Entrar</button>
-                    </form>
+            <form id="loginForm">
+                <div class="field">
+                    <label for="email">Correo electrónico</label>
+                    <input type="email" id="email" placeholder="tu@correo.com" autocomplete="username" required>
                 </div>
-            </div>
+                <div class="field">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn primary" id="loginBtn">Entrar</button>
+            </form>
         </div>
     </section>
 
-    <!-- ============ APLICACIÓN ============ -->
-    <section id="appSection" class="d-none">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <!-- ================= APLICACIÓN ================= -->
+    <section id="appView" class="hidden">
+        <div class="page-head">
             <div>
-                <h4 class="mb-1">Películas registradas</h4>
-                <small class="text-muted">Operaciones disponibles: listar, crear, editar y eliminar.</small>
+                <p class="eyebrow">Panel</p>
+                <h1>Películas <span id="count" class="count">0</span></h1>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge text-bg-success">Sesión activa</span>
-                <button class="btn btn-sm btn-outline-danger" id="logoutBtn" type="button">Cerrar sesión</button>
+            <div class="head-actions">
+                <span class="status"><i></i> Sesión activa</span>
+                <button type="button" class="btn sm" id="logoutBtn">Salir</button>
             </div>
         </div>
 
-        <div class="row g-4">
+        <div class="grid">
             <!-- Formulario -->
-            <div class="col-lg-4">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-primary text-white" id="formTitle">Nueva película</div>
-                    <div class="card-body">
-                        <form id="movieForm">
-                            <input type="hidden" id="movieId">
-
-                            <div class="mb-3">
-                                <label for="title" class="form-label">Título</label>
-                                <input type="text" class="form-control" id="title" placeholder="Ej. Interestelar" minlength="5" maxlength="30" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="category" class="form-label">Categoría</label>
-                                <input type="text" class="form-control" id="category" placeholder="Ej. Ciencia ficción" minlength="3" maxlength="30" required>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-6 mb-3">
-                                    <label for="year" class="form-label">Año</label>
-                                    <input type="number" class="form-control" id="year" min="1900" max="2100" required>
-                                </div>
-                                <div class="col-6 mb-3">
-                                    <label for="rating" class="form-label">Rating</label>
-                                    <input type="number" class="form-control" id="rating" min="1" max="10" step="0.1" placeholder="1 a 10" required>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="overview" class="form-label">Descripción</label>
-                                <input type="text" class="form-control" id="overview" placeholder="Sinopsis (15 a 60 caracteres)" minlength="15" maxlength="60" required>
-                            </div>
-
-                            <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-success flex-grow-1" id="saveBtn">Guardar</button>
-                                <button type="button" class="btn btn-outline-secondary d-none" id="cancelBtn">Cancelar</button>
-                            </div>
-                        </form>
-                    </div>
+            <aside class="panel">
+                <div class="panel-head">
+                    <h2 id="formTitle">Nueva película</h2>
+                    <span class="mode" id="formMode">POST</span>
                 </div>
-            </div>
+                <form id="movieForm" class="form">
+                    <input type="hidden" id="movieId">
 
-            <!-- Tabla -->
-            <div class="col-lg-8">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                        <span>Listado de películas</span>
-                        <button class="btn btn-sm btn-outline-primary" id="refreshBtn" type="button">Recargar</button>
+                    <div class="field">
+                        <label for="title">Título</label>
+                        <input type="text" id="title" placeholder="Ej. Interestelar" minlength="5" maxlength="30" required>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Título</th>
-                                        <th>Categoría</th>
-                                        <th>Año</th>
-                                        <th>Rating</th>
-                                        <th>Descripción</th>
-                                        <th class="acciones">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="moviesTable">
-                                    <tr><td colspan="7" class="text-center text-muted py-4">Cargando...</td></tr>
-                                </tbody>
-                            </table>
+
+                    <div class="field">
+                        <label for="category">Categoría</label>
+                        <input type="text" id="category" placeholder="Ej. Ciencia ficción" minlength="3" maxlength="30" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="year">Año</label>
+                            <input type="number" id="year" min="1900" max="2100" required>
+                        </div>
+                        <div class="field">
+                            <label for="rating">Rating</label>
+                            <input type="number" id="rating" min="1" max="10" step="0.1" placeholder="1 – 10" required>
                         </div>
                     </div>
+
+                    <div class="field">
+                        <label for="overview">Descripción</label>
+                        <input type="text" id="overview" placeholder="Sinopsis de 15 a 60 caracteres" minlength="15" maxlength="60" required>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn primary" id="saveBtn">Guardar</button>
+                        <button type="button" class="btn hidden" id="cancelBtn">Cancelar</button>
+                    </div>
+                </form>
+            </aside>
+
+            <!-- Catálogo -->
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Catálogo</h2>
+                    <button type="button" class="btn sm" id="refreshBtn">Recargar</button>
                 </div>
-            </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Película</th>
+                                <th>Categoría</th>
+                                <th>Año</th>
+                                <th>Rating</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="moviesTable">
+                            <tr><td colspan="6" class="empty">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
     </section>
 </main>
+
+<footer>
+    <div class="wrap">
+        <span>FastAPI · JWT · CRUD</span>
+        <a href="https://fastapi-f9ix.onrender.com/docs" target="_blank" rel="noopener">fastapi-f9ix.onrender.com/docs</a>
+    </div>
+</footer>
 
 <script>
     /* ============================================================
@@ -157,20 +590,20 @@
     const $ = (id) => document.getElementById(id);
 
     /* ============================================================
-       MENSAJES Y UTILIDADES
+       UTILIDADES
        ============================================================ */
-    let messageTimer = null;
+    let noticeTimer = null;
 
-    function showMessage(text, type = "danger") {
-        const box = $("mensaje");
-        box.className = `alert alert-${type} shadow-sm`;
+    function notify(text, type = "ok") {
+        const box = $("notice");
         box.textContent = text;
+        box.className = type;
         box.style.display = "block";
 
-        clearTimeout(messageTimer);
-        messageTimer = setTimeout(() => {
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => {
             box.style.display = "none";
-        }, 4500);
+        }, 4200);
     }
 
     function escapeHtml(value) {
@@ -198,7 +631,7 @@
     }
 
     /* ============================================================
-       LLAMADAS A LA API
+       API
        ============================================================ */
     async function request(path, options = {}) {
         const headers = { ...(options.headers || {}) };
@@ -236,13 +669,13 @@
        SESIÓN
        ============================================================ */
     function showLogin() {
-        $("appSection").classList.add("d-none");
-        $("loginSection").classList.remove("d-none");
+        $("appView").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
     }
 
     function showApp() {
-        $("loginSection").classList.add("d-none");
-        $("appSection").classList.remove("d-none");
+        $("loginView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
     }
 
     function logout(showNotice = true) {
@@ -252,7 +685,7 @@
         resetForm();
         $("loginForm").reset();
         showLogin();
-        if (showNotice) showMessage("Sesión cerrada correctamente.", "success");
+        if (showNotice) notify("Sesión cerrada.", "ok");
     }
 
     /* ============================================================
@@ -284,10 +717,10 @@
             localStorage.setItem(TOKEN_KEY, token);
 
             showApp();
+            notify("Sesión iniciada.", "ok");
             await loadMovies();
-            showMessage("Sesión iniciada correctamente.", "success");
         } catch (error) {
-            showMessage(error.message, "danger");
+            notify(error.message, "error");
         } finally {
             button.disabled = false;
             button.textContent = "Entrar";
@@ -295,40 +728,45 @@
     });
 
     /* ============================================================
-       LISTAR PELÍCULAS
+       LISTAR
        ============================================================ */
     async function loadMovies() {
-        $("moviesTable").innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Cargando...</td></tr>';
+        $("moviesTable").innerHTML = '<tr><td colspan="6" class="empty">Cargando...</td></tr>';
 
         try {
             const data = await request("/movies");
             movies = Array.isArray(data) ? data : [];
             renderMovies();
         } catch (error) {
-            $("moviesTable").innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${escapeHtml(error.message)}</td></tr>`;
-            showMessage(error.message, "danger");
+            $("moviesTable").innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(error.message)}</td></tr>`;
+            notify(error.message, "error");
         }
     }
 
     function renderMovies() {
         const tbody = $("moviesTable");
+        $("count").textContent = movies.length;
 
         if (!movies.length) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No hay películas registradas.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="empty">No hay películas registradas.</td></tr>';
             return;
         }
 
         tbody.innerHTML = movies.map((movie) => `
             <tr>
-                <td>${escapeHtml(movie.id)}</td>
-                <td><strong>${escapeHtml(movie.title)}</strong></td>
-                <td>${escapeHtml(movie.category)}</td>
-                <td>${escapeHtml(movie.year)}</td>
-                <td>${Number(movie.rating).toFixed(1)}</td>
-                <td class="text-muted small">${escapeHtml(movie.overview)}</td>
-                <td class="acciones">
-                    <button class="btn btn-sm btn-warning" type="button" data-action="edit" data-id="${escapeHtml(movie.id)}">Editar</button>
-                    <button class="btn btn-sm btn-danger" type="button" data-action="delete" data-id="${escapeHtml(movie.id)}">Eliminar</button>
+                <td class="mono">${escapeHtml(movie.id)}</td>
+                <td>
+                    <span class="movie-title">${escapeHtml(movie.title)}</span>
+                    <span class="movie-overview" title="${escapeHtml(movie.overview)}">${escapeHtml(movie.overview)}</span>
+                </td>
+                <td><span class="tag">${escapeHtml(movie.category)}</span></td>
+                <td class="mono">${escapeHtml(movie.year)}</td>
+                <td><span class="rating">${Number(movie.rating).toFixed(1)}</span></td>
+                <td>
+                    <div class="actions">
+                        <button type="button" class="link-action" data-action="edit" data-id="${escapeHtml(movie.id)}">Editar</button>
+                        <button type="button" class="link-action danger" data-action="delete" data-id="${escapeHtml(movie.id)}">Eliminar</button>
+                    </div>
                 </td>
             </tr>
         `).join("");
@@ -356,6 +794,7 @@
 
         const button = $("saveBtn");
         button.disabled = true;
+        button.textContent = editId ? "Actualizando..." : "Guardando...";
 
         try {
             if (editId) {
@@ -363,21 +802,22 @@
                     method: "PUT",
                     body: JSON.stringify(payload)
                 });
-                showMessage("Película actualizada correctamente.", "success");
+                notify("Película actualizada.", "ok");
             } else {
                 await request("/movies", {
                     method: "POST",
                     body: JSON.stringify(payload)
                 });
-                showMessage("Película registrada correctamente.", "success");
+                notify("Película registrada.", "ok");
             }
 
             resetForm();
             await loadMovies();
         } catch (error) {
-            showMessage(error.message, "danger");
+            notify(error.message, "error");
         } finally {
             button.disabled = false;
+            button.textContent = editId ? "Actualizar" : "Guardar";
         }
     });
 
@@ -409,9 +849,10 @@
         $("rating").value = movie.rating ?? "";
         $("overview").value = movie.overview || "";
 
-        $("formTitle").textContent = `Editar película #${id}`;
+        $("formTitle").textContent = `Editar #${id}`;
+        $("formMode").textContent = "PUT";
         $("saveBtn").textContent = "Actualizar";
-        $("cancelBtn").classList.remove("d-none");
+        $("cancelBtn").classList.remove("hidden");
 
         $("title").focus();
     }
@@ -422,8 +863,9 @@
         $("movieId").value = "";
         $("year").value = new Date().getFullYear();
         $("formTitle").textContent = "Nueva película";
+        $("formMode").textContent = "POST";
         $("saveBtn").textContent = "Guardar";
-        $("cancelBtn").classList.add("d-none");
+        $("cancelBtn").classList.add("hidden");
     }
 
     async function removeMovie(id) {
@@ -434,23 +876,23 @@
 
         try {
             await request(`/movies/${id}`, { method: "DELETE" });
-            showMessage("Película eliminada correctamente.", "success");
             if (editId === id) resetForm();
+            notify("Película eliminada.", "ok");
             await loadMovies();
         } catch (error) {
-            showMessage(error.message, "danger");
+            notify(error.message, "error");
         }
     }
 
     /* ============================================================
-       EVENTOS GENERALES Y ARRANQUE
+       EVENTOS Y ARRANQUE
        ============================================================ */
     $("logoutBtn").addEventListener("click", () => logout());
     $("refreshBtn").addEventListener("click", () => loadMovies());
     $("cancelBtn").addEventListener("click", resetForm);
 
     (function init() {
-        $("year").value = new Date().getFullYear();
+        resetForm();
 
         if (token) {
             showApp();
