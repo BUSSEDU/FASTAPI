@@ -224,4 +224,4 @@ def delete_movie(id: int):
 
 @app.get("/", tags=['inicio'])
 def read_root():
-    return FileResponse("frontend/index.html")
+    return FileResponse("fronted/index.html")
