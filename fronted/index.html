@@ -3,217 +3,462 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestión de Películas - FastAPI</title>
+    <title>Películas | FastAPI + JWT</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f4f6f9; }
+        .card { border: 0; border-radius: 14px; }
+        .card-header { border-radius: 14px 14px 0 0 !important; font-weight: 600; }
+        .table td, .table th { vertical-align: middle; }
+        .acciones { white-space: nowrap; }
+        #mensaje { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 1080; min-width: 280px; max-width: 90vw; display: none; }
+    </style>
 </head>
-<body class="bg-light">
-<div class="container py-4">
-    <h2 class="mb-4 text-center">Catálogo de Películas (FastAPI + JWT)</h2>
+<body>
 
-    <!-- SECCIÓN DE LOGIN -->
-    <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-dark text-white">1. Iniciar Sesión (Obtener JWT)</div>
-        <div class="card-body">
-            <form id="loginForm" class="row g-3">
-                <div class="col-md-5">
-                    <input type="email" id="email" class="form-control" placeholder="Correo electrónico" required>
-                </div>
-                <div class="col-md-5">
-                    <input type="password" id="password" class="form-control" placeholder="Contraseña" required>
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">Login</button>
-                </div>
-            </form>
-            <small id="tokenStatus" class="text-muted d-block mt-2">Estado: Sin autenticar</small>
-        </div>
+<nav class="navbar bg-white border-bottom">
+    <div class="container" style="max-width: 1100px;">
+        <span class="navbar-brand mb-0 h1 fs-5">🎬 Catálogo de Películas</span>
+        <a class="btn btn-sm btn-outline-secondary" href="https://fastapi-f9ix.onrender.com/docs" target="_blank" rel="noopener">
+            Documentación API
+        </a>
     </div>
+</nav>
 
-    <!-- FORMULARIO CREAR / EDITAR -->
-    <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-primary text-white" id="formTitle">2. Registrar Película</div>
-        <div class="card-body">
-            <form id="movieForm" class="row g-3">
-                <input type="hidden" id="movieId">
-                <div class="col-md-4">
-                    <input type="text" id="title" class="form-control" placeholder="Título (min 5 caracteres)" required>
-                </div>
-                <div class="col-md-3">
-                    <input type="text" id="category" class="form-control" placeholder="Categoría (ej. Acción)" required>
-                </div>
-                <div class="col-md-2">
-                    <input type="number" id="year" class="form-control" placeholder="Año" value="2024" required>
-                </div>
-                <div class="col-md-3">
-                    <input type="number" step="0.1" min="1" max="10" id="rating" class="form-control" placeholder="Rating (1-10)" required>
-                </div>
-                <div class="col-md-10">
-                    <input type="text" id="overview" class="form-control" placeholder="Descripción (mínimo 15 caracteres)" required>
-                </div>
-                <div class="col-md-2 d-flex gap-1">
-                    <button type="submit" class="btn btn-success w-100" id="btnSave">Guardar</button>
-                    <button type="button" class="btn btn-secondary d-none" id="btnCancel" onclick="resetForm()">X</button>
-                </div>
-            </form>
-        </div>
-    </div>
+<main class="container py-4" style="max-width: 1100px;">
 
-    <!-- TABLA DE PELÍCULAS -->
-    <div class="card shadow-sm">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span>3. Listado de Películas</span>
-            <button class="btn btn-sm btn-outline-primary" onclick="loadMovies()">Recargar lista</button>
+    <div id="mensaje" class="alert shadow-sm" role="alert"></div>
+
+    <!-- ============ LOGIN ============ -->
+    <section id="loginSection" class="row justify-content-center">
+        <div class="col-md-6 col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">Iniciar sesión</div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">Ingresa tus datos para obtener el token JWT y acceder al catálogo.</p>
+
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Correo electrónico</label>
+                            <input type="email" class="form-control" id="email" placeholder="tu@correo.com" autocomplete="username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Contraseña</label>
+                            <input type="password" class="form-control" id="password" placeholder="Tu contraseña" autocomplete="current-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100" id="loginBtn">Entrar</button>
+                    </form>
+                </div>
+            </div>
         </div>
-        <div class="card-body table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Título</th>
-                        <th>Categoría</th>
-                        <th>Año</th>
-                        <th>Rating</th>
-                        <th>Descripción</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="moviesTable"></tbody>
-            </table>
+    </section>
+
+    <!-- ============ APLICACIÓN ============ -->
+    <section id="appSection" class="d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="mb-1">Películas registradas</h4>
+                <small class="text-muted">Operaciones disponibles: listar, crear, editar y eliminar.</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge text-bg-success">Sesión activa</span>
+                <button class="btn btn-sm btn-outline-danger" id="logoutBtn" type="button">Cerrar sesión</button>
+            </div>
         </div>
-    </div>
-</div>
+
+        <div class="row g-4">
+            <!-- Formulario -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white" id="formTitle">Nueva película</div>
+                    <div class="card-body">
+                        <form id="movieForm">
+                            <input type="hidden" id="movieId">
+
+                            <div class="mb-3">
+                                <label for="title" class="form-label">Título</label>
+                                <input type="text" class="form-control" id="title" placeholder="Ej. Interestelar" minlength="5" maxlength="30" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="category" class="form-label">Categoría</label>
+                                <input type="text" class="form-control" id="category" placeholder="Ej. Ciencia ficción" minlength="3" maxlength="30" required>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-6 mb-3">
+                                    <label for="year" class="form-label">Año</label>
+                                    <input type="number" class="form-control" id="year" min="1900" max="2100" required>
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <label for="rating" class="form-label">Rating</label>
+                                    <input type="number" class="form-control" id="rating" min="1" max="10" step="0.1" placeholder="1 a 10" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="overview" class="form-label">Descripción</label>
+                                <input type="text" class="form-control" id="overview" placeholder="Sinopsis (15 a 60 caracteres)" minlength="15" maxlength="60" required>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-success flex-grow-1" id="saveBtn">Guardar</button>
+                                <button type="button" class="btn btn-outline-secondary d-none" id="cancelBtn">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla -->
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span>Listado de películas</span>
+                        <button class="btn btn-sm btn-outline-primary" id="refreshBtn" type="button">Recargar</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Título</th>
+                                        <th>Categoría</th>
+                                        <th>Año</th>
+                                        <th>Rating</th>
+                                        <th>Descripción</th>
+                                        <th class="acciones">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="moviesTable">
+                                    <tr><td colspan="7" class="text-center text-muted py-4">Cargando...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
 
 <script>
-    // REEMPLAZA ESTA URL CON LA DE TU API EN RENDER (sin barra diagonal al final)
+    /* ============================================================
+       CONFIGURACIÓN
+       ============================================================ */
     const API_URL = "https://fastapi-f9ix.onrender.com";
-    let jwtToken = localStorage.getItem("jwt_token") || "";
+    const TOKEN_KEY = "jwt_token";
 
-    if (jwtToken) {
-        document.getElementById("tokenStatus").innerText = "Estado: Token cargado listo para usar";
-        document.getElementById("tokenStatus").className = "text-success d-block mt-2";
+    let token = localStorage.getItem(TOKEN_KEY) || "";
+    let movies = [];
+    let editId = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    /* ============================================================
+       MENSAJES Y UTILIDADES
+       ============================================================ */
+    let messageTimer = null;
+
+    function showMessage(text, type = "danger") {
+        const box = $("mensaje");
+        box.className = `alert alert-${type} shadow-sm`;
+        box.textContent = text;
+        box.style.display = "block";
+
+        clearTimeout(messageTimer);
+        messageTimer = setTimeout(() => {
+            box.style.display = "none";
+        }, 4500);
     }
 
-    // 1. LOGIN
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const email = document.getElementById("email").value;
-        const password = document.getElementById("password").value;
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+    }
 
-        const res = await fetch(`${API_URL}/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password })
-        });
+    function formatError(data) {
+        if (!data) return "Ocurrió un error inesperado.";
+        if (typeof data === "string") return data;
+        if (data.detail) {
+            if (typeof data.detail === "string") return data.detail;
+            if (Array.isArray(data.detail)) {
+                return data.detail.map((item) => {
+                    const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "campo";
+                    return `${field}: ${item.msg}`;
+                }).join(". ");
+            }
+        }
+        return data.message || "Ocurrió un error inesperado.";
+    }
 
-        const data = await res.json();
-        if (res.ok) {
-            // Ajusta si tu endpoint devuelve un string directo o un objeto {token: "..."}
-            jwtToken = typeof data === "string" ? data : (data.token || data.access_token);
-            localStorage.setItem("jwt_token", jwtToken);
-            document.getElementById("tokenStatus").innerText = "Estado: Autenticado correctamente";
-            document.getElementById("tokenStatus").className = "text-success fw-bold d-block mt-2";
-            loadMovies();
-        } else {
-            alert("Error en login: " + JSON.stringify(data));
+    /* ============================================================
+       LLAMADAS A LA API
+       ============================================================ */
+    async function request(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (options.body) headers["Content-Type"] = "application/json";
+
+        let response;
+        try {
+            response = await fetch(API_URL + path, { ...options, headers });
+        } catch {
+            throw new Error("No se pudo conectar con la API. Si el servidor estaba inactivo, espera unos segundos e intenta de nuevo.");
+        }
+
+        const text = await response.text();
+        let data = null;
+        try {
+            data = text ? JSON.parse(text) : null;
+        } catch {
+            data = text;
+        }
+
+        if (response.status === 401 && path !== "/login") {
+            logout(false);
+            throw new Error("La sesión expiró. Inicia sesión nuevamente.");
+        }
+
+        if (!response.ok) {
+            throw new Error(formatError(data) || `Error HTTP ${response.status}`);
+        }
+
+        return data;
+    }
+
+    /* ============================================================
+       SESIÓN
+       ============================================================ */
+    function showLogin() {
+        $("appSection").classList.add("d-none");
+        $("loginSection").classList.remove("d-none");
+    }
+
+    function showApp() {
+        $("loginSection").classList.add("d-none");
+        $("appSection").classList.remove("d-none");
+    }
+
+    function logout(showNotice = true) {
+        token = "";
+        movies = [];
+        localStorage.removeItem(TOKEN_KEY);
+        resetForm();
+        $("loginForm").reset();
+        showLogin();
+        if (showNotice) showMessage("Sesión cerrada correctamente.", "success");
+    }
+
+    /* ============================================================
+       LOGIN
+       ============================================================ */
+    $("loginForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const button = $("loginBtn");
+        button.disabled = true;
+        button.textContent = "Conectando...";
+
+        try {
+            const data = await request("/login", {
+                method: "POST",
+                body: JSON.stringify({
+                    email: $("email").value.trim(),
+                    password: $("password").value
+                })
+            });
+
+            const received = typeof data === "string"
+                ? data
+                : (data && (data.token || data.access_token));
+
+            if (!received) throw new Error("La API no devolvió un token válido.");
+
+            token = received;
+            localStorage.setItem(TOKEN_KEY, token);
+
+            showApp();
+            await loadMovies();
+            showMessage("Sesión iniciada correctamente.", "success");
+        } catch (error) {
+            showMessage(error.message, "danger");
+        } finally {
+            button.disabled = false;
+            button.textContent = "Entrar";
         }
     });
 
-    // 2. OBTENER PELÍCULAS (GET)
+    /* ============================================================
+       LISTAR PELÍCULAS
+       ============================================================ */
     async function loadMovies() {
-        const res = await fetch(`${API_URL}/movies`, {
-            headers: { "Authorization": `Bearer ${jwtToken}` }
-        });
-        if (!res.ok) {
-            alert("No autorizado o error al cargar. Inicia sesión primero.");
+        $("moviesTable").innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Cargando...</td></tr>';
+
+        try {
+            const data = await request("/movies");
+            movies = Array.isArray(data) ? data : [];
+            renderMovies();
+        } catch (error) {
+            $("moviesTable").innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${escapeHtml(error.message)}</td></tr>`;
+            showMessage(error.message, "danger");
+        }
+    }
+
+    function renderMovies() {
+        const tbody = $("moviesTable");
+
+        if (!movies.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No hay películas registradas.</td></tr>';
             return;
         }
-        const movies = await res.json();
-        const tbody = document.getElementById("moviesTable");
-        tbody.innerHTML = "";
 
-        movies.forEach(m => {
-            tbody.innerHTML += `
-                <tr>
-                    <td>${m.id}</td>
-                    <td><strong>${m.title}</strong></td>
-                    <td>${m.category}</td>
-                    <td>${m.year}</td>
-                    <td>${m.rating}</td>
-                    <td>${m.overview}</td>
-                    <td>
-                        <button class="btn btn-sm btn-warning" onclick='editMovie(${JSON.stringify(m)})'>Editar</button>
-                        <button class="btn btn-sm btn-danger" onclick="deleteMovie(${m.id})">Eliminar</button>
-                    </td>
-                </tr>
-            `;
-        });
+        tbody.innerHTML = movies.map((movie) => `
+            <tr>
+                <td>${escapeHtml(movie.id)}</td>
+                <td><strong>${escapeHtml(movie.title)}</strong></td>
+                <td>${escapeHtml(movie.category)}</td>
+                <td>${escapeHtml(movie.year)}</td>
+                <td>${Number(movie.rating).toFixed(1)}</td>
+                <td class="text-muted small">${escapeHtml(movie.overview)}</td>
+                <td class="acciones">
+                    <button class="btn btn-sm btn-warning" type="button" data-action="edit" data-id="${escapeHtml(movie.id)}">Editar</button>
+                    <button class="btn btn-sm btn-danger" type="button" data-action="delete" data-id="${escapeHtml(movie.id)}">Eliminar</button>
+                </td>
+            </tr>
+        `).join("");
     }
 
-    // 3. CREAR O ACTUALIZAR (POST / PUT)
-    document.getElementById("movieForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const id = document.getElementById("movieId").value;
+    /* ============================================================
+       CREAR / ACTUALIZAR
+       ============================================================ */
+    $("movieForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const form = $("movieForm");
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
         const payload = {
-            title: document.getElementById("title").value,
-            overview: document.getElementById("overview").value,
-            year: parseInt(document.getElementById("year").value),
-            rating: parseFloat(document.getElementById("rating").value),
-            category: document.getElementById("category").value
+            title: $("title").value.trim(),
+            overview: $("overview").value.trim(),
+            year: Number($("year").value),
+            rating: Number($("rating").value),
+            category: $("category").value.trim()
         };
 
-        const url = id ? `${API_URL}/movies/${id}` : `${API_URL}/movies`;
-        const method = id ? "PUT" : "POST";
+        const button = $("saveBtn");
+        button.disabled = true;
 
-        const res = await fetch(url, {
-            method: method,
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${jwtToken}`
-            },
-            body: JSON.stringify(payload)
-        });
+        try {
+            if (editId) {
+                await request(`/movies/${editId}`, {
+                    method: "PUT",
+                    body: JSON.stringify(payload)
+                });
+                showMessage("Película actualizada correctamente.", "success");
+            } else {
+                await request("/movies", {
+                    method: "POST",
+                    body: JSON.stringify(payload)
+                });
+                showMessage("Película registrada correctamente.", "success");
+            }
 
-        const data = await res.json();
-        if (res.ok) {
-            alert(data.message || "Operación exitosa");
             resetForm();
-            loadMovies();
-        } else {
-            alert("Error de validación: " + JSON.stringify(data));
+            await loadMovies();
+        } catch (error) {
+            showMessage(error.message, "danger");
+        } finally {
+            button.disabled = false;
         }
     });
 
-    // 4. ELIMINAR (DELETE)
-    async function deleteMovie(id) {
-        if (!confirm("¿Eliminar esta película?")) return;
-        const res = await fetch(`${API_URL}/movies/${id}`, {
-            method: "DELETE",
-            headers: { "Authorization": `Bearer ${jwtToken}` }
-        });
-        const data = await res.json();
-        alert(data.message || "Eliminada");
-        loadMovies();
-    }
+    /* ============================================================
+       EDITAR / ELIMINAR
+       ============================================================ */
+    $("moviesTable").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
 
-    function editMovie(m) {
-        document.getElementById("movieId").value = m.id;
-        document.getElementById("title").value = m.title;
-        document.getElementById("overview").value = m.overview;
-        document.getElementById("year").value = m.year;
-        document.getElementById("rating").value = m.rating;
-        document.getElementById("category").value = m.category;
-        document.getElementById("formTitle").innerText = `Editando Película ID #${m.id}`;
-        document.getElementById("btnSave").innerText = "Actualizar";
-        document.getElementById("btnCancel").classList.remove("d-none");
+        const id = Number(button.dataset.id);
+
+        if (button.dataset.action === "edit") {
+            startEdit(id);
+        } else if (button.dataset.action === "delete") {
+            removeMovie(id);
+        }
+    });
+
+    function startEdit(id) {
+        const movie = movies.find((item) => Number(item.id) === id);
+        if (!movie) return;
+
+        editId = id;
+        $("movieId").value = id;
+        $("title").value = movie.title || "";
+        $("category").value = movie.category || "";
+        $("year").value = movie.year ?? "";
+        $("rating").value = movie.rating ?? "";
+        $("overview").value = movie.overview || "";
+
+        $("formTitle").textContent = `Editar película #${id}`;
+        $("saveBtn").textContent = "Actualizar";
+        $("cancelBtn").classList.remove("d-none");
+
+        $("title").focus();
     }
 
     function resetForm() {
-        document.getElementById("movieForm").reset();
-        document.getElementById("movieId").value = "";
-        document.getElementById("formTitle").innerText = "2. Registrar Película";
-        document.getElementById("btnSave").innerText = "Guardar";
-        document.getElementById("btnCancel").classList.add("d-none");
+        editId = null;
+        $("movieForm").reset();
+        $("movieId").value = "";
+        $("year").value = new Date().getFullYear();
+        $("formTitle").textContent = "Nueva película";
+        $("saveBtn").textContent = "Guardar";
+        $("cancelBtn").classList.add("d-none");
     }
+
+    async function removeMovie(id) {
+        const movie = movies.find((item) => Number(item.id) === id);
+        const name = movie ? movie.title : `#${id}`;
+
+        if (!confirm(`¿Eliminar la película "${name}"?`)) return;
+
+        try {
+            await request(`/movies/${id}`, { method: "DELETE" });
+            showMessage("Película eliminada correctamente.", "success");
+            if (editId === id) resetForm();
+            await loadMovies();
+        } catch (error) {
+            showMessage(error.message, "danger");
+        }
+    }
+
+    /* ============================================================
+       EVENTOS GENERALES Y ARRANQUE
+       ============================================================ */
+    $("logoutBtn").addEventListener("click", () => logout());
+    $("refreshBtn").addEventListener("click", () => loadMovies());
+    $("cancelBtn").addEventListener("click", resetForm);
+
+    (function init() {
+        $("year").value = new Date().getFullYear();
+
+        if (token) {
+            showApp();
+            loadMovies();
+        } else {
+            showLogin();
+        }
+    })();
 </script>
 </body>
 </html>
