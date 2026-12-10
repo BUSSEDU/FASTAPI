@@ -225,3 +225,14 @@ def delete_movie(id: int):
 @app.get("/", tags=['inicio'])
 def read_root():
     return FileResponse("fronted/index.html")
+
+
+if __name__ == "__main__":
+    import os
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "8000"))
+    )

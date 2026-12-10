@@ -580,7 +580,11 @@
     /* ============================================================
        CONFIGURACIÓN
        ============================================================ */
-    const API_URL = "https://fastapi-f9ix.onrender.com";
+    // Si la página se sirve desde la API, usa ese mismo servidor (local o Render).
+    // Si se abre como archivo, usa la versión desplegada.
+    const API_URL = location.protocol === "file:"
+        ? "https://fastapi-f9ix.onrender.com"
+        : location.origin;
     const TOKEN_KEY = "jwt_token";
 
     let token = localStorage.getItem(TOKEN_KEY) || "";
